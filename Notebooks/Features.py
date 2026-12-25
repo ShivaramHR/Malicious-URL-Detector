@@ -18,16 +18,28 @@ class Features:
         has_scheme = int("://" in self.url)
         normalized = self.url if has_scheme else "http://" + self.url
         raw_len = len(self.url)
-        split = urlsplit(normalized)
 
-        domain = split.hostname or ""
-        path = split.path or ""
-        query = split.query or ""
-        fragment = split.fragment or ""
+        parse_error = 0
+        domain = path = query = fragment = netloc = ""
+        has_port = 0
+
+        try:
+            split = urlsplit(normalized)
+            domain = split.hostname or ""
+            path = split.path or ""
+            query = split.query or ""
+            fragment = split.fragment or ""
+            has_port = int(split.port is not None)
+        except ValueError:
+            parse_error = 1
+            rest = normalized.split("://", 1)[1]
+            authority = rest.split("/", 1)[0]
+            domain = authority.split("@")[-1]
 
         return {
             "has_scheme": has_scheme,
             "raw_len": raw_len, 
+            "parse_error": parse_error,
             "domain_length": len(domain),
             "path_length": len(path),
             "query_length": len(query),
@@ -37,7 +49,7 @@ class Features:
             "query_url_ratio": len(query) / raw_len if raw_len > 0 else 0,
             "fragment_url_ratio": len(fragment) / raw_len if raw_len > 0 else 0,
             "has_user_info": int("@" in split.netloc),
-            "has_port": int(split.port is not None),
+            "has_port": has_port,
             "is_ip_host": int(bool(self.IPV4_RE.match(domain)))
         }
 
